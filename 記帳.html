@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>記帳小工具</title>
+    <style>
+        body {
+            max-width: 640px;
+            margin: 24px auto;
+            padding: 0 16px;
+            background: white;
+            font-family: sans-serif;
+        }
+
+        form {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+
+        input,
+        button {
+            font: inherit;
+            padding: 6px 8px;
+        }
+
+        input[type="number"] {
+            width: 100px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th,
+        td {
+            border: 1px solid #ccc;
+            padding: 8px;
+            text-align: left;
+        }
+
+        .amount {
+            text-align: right;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>記帳小工具</h1>
+
+    <form id="expenseForm">
+        <label>支出品項
+            <input name="item" type="text" required>
+        </label>
+        <label>金額
+            <input name="amount" type="number" min="0.01" step="0.01" required>
+        </label>
+        <button type="submit">新增支出</button>
+    </form>
+
+    <form id="incomeForm">
+        <label>收入項目
+            <input name="item" type="text" required>
+        </label>
+        <label>金額
+            <input name="amount" type="number" min="0.01" step="0.01" required>
+        </label>
+        <button type="submit">新增收入</button>
+    </form>
+
+    <table>
+        <thead>
+            <tr>
+                <th scope="col">項目</th>
+                <th scope="col" class="amount">支出</th>
+                <th scope="col" class="amount">收入</th>
+            </tr>
+        </thead>
+        <tbody id="records"></tbody>
+        <tfoot>
+            <tr>
+                <th scope="row">總和：<span id="balance">0</span> 元</th>
+                <td class="amount">總支出：<span id="totalExpense">0</span> 元</td>
+                <td class="amount">總收入：<span id="totalIncome">0</span> 元</td>
+            </tr>
+        </tfoot>
+    </table>
+
+    <script>
+        const records = document.querySelector("#records");
+        const totalExpense = document.querySelector("#totalExpense");
+        const totalIncome = document.querySelector("#totalIncome");
+        const balance = document.querySelector("#balance");
+        const numberFormat = new Intl.NumberFormat("zh-TW", {
+            maximumFractionDigits: 2
+        });
+
+        // 用整數「分」累計，避免小數相加出現誤差。
+        let expenseCents = 0;
+        let incomeCents = 0;
+
+        function formatAmount(cents) {
+            return numberFormat.format(cents / 100);
+        }
+
+        function setupForm(formId, isExpense) {
+            const form = document.querySelector(formId);
+
+            form.addEventListener("submit", function (event) {
+                event.preventDefault();
+
+                const itemInput = form.elements.namedItem("item");
+                const amountInput = form.elements.namedItem("amount");
+                const item = itemInput.value.trim();
+
+                if (item === "") {
+                    alert("請輸入項目名稱");
+                    itemInput.focus();
+                    return;
+                }
+
+                const cents = Math.round(amountInput.valueAsNumber * 100);
+                const row = records.insertRow();
+                row.insertCell().textContent = item;
+
+                const expenseCell = row.insertCell();
+                const incomeCell = row.insertCell();
+                expenseCell.className = "amount";
+                incomeCell.className = "amount";
+
+                if (isExpense) {
+                    expenseCell.textContent = formatAmount(cents);
+                    expenseCents += cents;
+                } else {
+                    incomeCell.textContent = formatAmount(cents);
+                    incomeCents += cents;
+                }
+
+                function updateTotals() {
+                    totalExpense.textContent = formatAmount(expenseCents);
+                    totalIncome.textContent = formatAmount(incomeCents);
+                    balance.textContent = formatAmount(incomeCents - expenseCents);
+                }
+
+                const actionCell = row.insertCell();
+                const deleteButton = document.createElement("button");
+                deleteButton.type = "button";
+                deleteButton.textContent = "刪除";
+                actionCell.appendChild(deleteButton);
+
+                deleteButton.addEventListener("click", function () {
+                    if (isExpense) {
+                        expenseCents -= cents;
+                    } else {
+                        incomeCents -= cents;
+                    }
+
+                    row.remove();
+                    updateTotals();
+                });
+
+                updateTotals();
+                form.reset();
+                itemInput.focus();
+            });
+        }
+
+        setupForm("#expenseForm", true);
+        setupForm("#incomeForm", false);
+    </script>
+</body>
+
+</html>
